@@ -23,14 +23,12 @@ def init_db(conn):
                 route_id TEXT,
                 stop_id TEXT,
                 stop_sequence INT,
-                delay_seconds INT
+                delay_seconds INT,
+                predicted_time TIMESTAMPTZ
             )
         """)
-        # Automatycznie doda kolumnę do już istniejącej tabeli w Neon
-        cur.execute("""
-            ALTER TABLE krakow_delays
-            ADD COLUMN IF NOT EXISTS stop_sequence INT
-        """)
+        cur.execute("ALTER TABLE krakow_delays ADD COLUMN IF NOT EXISTS stop_sequence INT")
+        cur.execute("ALTER TABLE krakow_delays ADD COLUMN IF NOT EXISTS predicted_time TIMESTAMPTZ")
     conn.commit()
 
 
@@ -41,10 +39,6 @@ def fetch_delays(vehicle_type, url):
     feed = gtfs_realtime_pb2.FeedMessage()
     feed.ParseFromString(resp.content)
 
-    print(f"[{vehicle_type}] Liczba wszystkich wpisów w pliku: {len(feed.entity)}")
-    if vehicle_type == "tram" and len(feed.entity) > 0:
-        print(f"[DEBUG TRAM] Przykładowy wpis:\n{feed.entity[0]}")
-
     now = datetime.now(timezone.utc)
     rows = []
 
@@ -53,27 +47,45 @@ def fetch_delays(vehicle_type, url):
             continue
 
         tu = entity.trip_update
-        if tu.stop_time_update:
-            stu = tu.stop_time_update[0]
-            delay = None
-            if stu.HasField("arrival") and stu.arrival.HasField("delay"):
+        if not tu.stop_time_update:
+            continue
+
+        stu = tu.stop_time_update[0]
+        delay = None
+        pred_ts = None
+
+        if stu.HasField("arrival"):
+            if stu.arrival.HasField("delay"):
                 delay = stu.arrival.delay
-            elif stu.HasField("departure") and stu.departure.HasField("delay"):
+            if stu.arrival.HasField("time"):
+                pred_ts = stu.arrival.time
+
+        if stu.HasField("departure"):
+            if delay is None and stu.departure.HasField("delay"):
                 delay = stu.departure.delay
+            if pred_ts is None and stu.departure.HasField("time"):
+                pred_ts = stu.departure.time
 
-            stop_seq = stu.stop_sequence if stu.HasField("stop_sequence") else None
+        predicted_time = (
+            datetime.fromtimestamp(pred_ts, tz=timezone.utc)
+            if pred_ts is not None
+            else None
+        )
+        stop_seq = stu.stop_sequence if stu.HasField("stop_sequence") else None
 
-            if delay is not None:
-                rows.append((
-                    now,
-                    vehicle_type,
-                    tu.trip.trip_id,
-                    tu.trip.route_id,
-                    stu.stop_id,
-                    stop_seq,
-                    delay
-                ))
-    print(f"[{vehicle_type}] Zapisanych wierszy: {len(rows)}")
+        if delay is not None or predicted_time is not None:
+            rows.append((
+                now,
+                vehicle_type,
+                tu.trip.trip_id,
+                tu.trip.route_id,
+                stu.stop_id,
+                stop_seq,
+                delay,
+                predicted_time,
+            ))
+
+    print(f"[{vehicle_type}] Zapisano wierszy: {len(rows)}")
     return rows
 
 
@@ -95,14 +107,14 @@ def main():
             cur.executemany(
                 """
                 INSERT INTO krakow_delays
-                (collected_at, vehicle_type, trip_id, route_id, stop_id, stop_sequence, delay_seconds)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                (collected_at, vehicle_type, trip_id, route_id, stop_id, stop_sequence, delay_seconds, predicted_time)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 all_rows,
             )
         conn.commit()
 
-    print(f"Sukces! Zapisano {len(all_rows)} rekordów.")
+    print(f"Sukces! Łącznie zapisano {len(all_rows)} rekordów.")
 
 
 if __name__ == "__main__":
