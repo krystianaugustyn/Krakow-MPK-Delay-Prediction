@@ -41,6 +41,10 @@ def fetch_delays(vehicle_type, url):
     feed = gtfs_realtime_pb2.FeedMessage()
     feed.ParseFromString(resp.content)
 
+    print(f"[{vehicle_type}] Liczba wszystkich wpisów w pliku: {len(feed.entity)}")
+    if vehicle_type == "tram" and len(feed.entity) > 0:
+        print(f"[DEBUG TRAM] Przykładowy wpis:\n{feed.entity[0]}")
+
     now = datetime.now(timezone.utc)
     rows = []
 
@@ -69,6 +73,7 @@ def fetch_delays(vehicle_type, url):
                     stop_seq,
                     delay
                 ))
+    print(f"[{vehicle_type}] Zapisanych wierszy: {len(rows)}")
     return rows
 
 
