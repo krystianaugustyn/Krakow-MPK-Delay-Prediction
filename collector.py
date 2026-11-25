@@ -1,0 +1,95 @@
+import os
+from datetime import datetime, timezone
+import requests
+import psycopg
+from google.transit import gtfs_realtime_pb2
+
+FEEDS = {
+    "tram": "https://gtfs.ztp.krakow.pl/TripUpdates_T.pb",
+    "bus": "https://gtfs.ztp.krakow.pl/TripUpdates_A.pb",
+}
+
+DATABASE_URL = os.environ["DATABASE_URL"]
+
+
+def init_db(conn):
+    with conn.cursor() as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS krakow_delays (
+                id SERIAL PRIMARY KEY,
+                collected_at TIMESTAMPTZ NOT NULL,
+                vehicle_type TEXT NOT NULL,
+                trip_id TEXT,
+                route_id TEXT,
+                stop_id TEXT,
+                delay_seconds INT
+            )
+        """)
+    conn.commit()
+
+
+def fetch_delays(vehicle_type, url):
+    resp = requests.get(url, timeout=15)
+    resp.raise_for_status()
+
+    feed = gtfs_realtime_pb2.FeedMessage()
+    feed.ParseFromString(resp.content)
+
+    now = datetime.now(timezone.utc)
+    rows = []
+
+    for entity in feed.entity:
+        if not entity.HasField("trip_update"):
+            continue
+
+        tu = entity.trip_update
+        if tu.stop_time_update:
+            stu = tu.stop_time_update[0]
+            delay = None
+            if stu.HasField("arrival") and stu.arrival.HasField("delay"):
+                delay = stu.arrival.delay
+            elif stu.HasField("departure") and stu.departure.HasField("delay"):
+                delay = stu.departure.delay
+
+            if delay is not None:
+                rows.append((
+                    now,
+                    vehicle_type,
+                    tu.trip.trip_id,
+                    tu.trip.route_id,
+                    stu.stop_id,
+                    delay
+                ))
+    return rows
+
+
+def main():
+    all_rows = []
+    for v_type, url in FEEDS.items():
+        try:
+            all_rows.extend(fetch_delays(v_type, url))
+        except Exception as e:
+            print(f"Błąd pobierania {v_type}: {e}")
+
+    if not all_rows:
+        print("Brak danych.")
+        return
+
+    with psycopg.connect(DATABASE_URL) as conn:
+        init_db(conn)
+        with conn.cursor() as cur:
+            cur.executemany(
+                """
+                INSERT INTO krakow_delays
+                (collected_at, vehicle_type, trip_id, route_id, stop_id, delay_seconds)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                all_rows,
+            )
+        conn.commit()
+
+    print(f"Sukces! Zapisano {len(all_rows)} rekordów.")
+
+
+if __name__ == "__main__":
+    main()
