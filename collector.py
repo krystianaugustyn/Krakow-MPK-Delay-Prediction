@@ -22,8 +22,14 @@ def init_db(conn):
                 trip_id TEXT,
                 route_id TEXT,
                 stop_id TEXT,
+                stop_sequence INT,
                 delay_seconds INT
             )
+        """)
+        # Automatycznie doda kolumnę do już istniejącej tabeli w Neon
+        cur.execute("""
+            ALTER TABLE krakow_delays
+            ADD COLUMN IF NOT EXISTS stop_sequence INT
         """)
     conn.commit()
 
@@ -51,6 +57,8 @@ def fetch_delays(vehicle_type, url):
             elif stu.HasField("departure") and stu.departure.HasField("delay"):
                 delay = stu.departure.delay
 
+            stop_seq = stu.stop_sequence if stu.HasField("stop_sequence") else None
+
             if delay is not None:
                 rows.append((
                     now,
@@ -58,6 +66,7 @@ def fetch_delays(vehicle_type, url):
                     tu.trip.trip_id,
                     tu.trip.route_id,
                     stu.stop_id,
+                    stop_seq,
                     delay
                 ))
     return rows
@@ -81,8 +90,8 @@ def main():
             cur.executemany(
                 """
                 INSERT INTO krakow_delays
-                (collected_at, vehicle_type, trip_id, route_id, stop_id, delay_seconds)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                (collected_at, vehicle_type, trip_id, route_id, stop_id, stop_sequence, delay_seconds)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 """,
                 all_rows,
             )
