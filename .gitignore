@@ -1,0 +1,5 @@
+.env
+venv/
+.venv/
+spool.jsonl
+__pycache__/
