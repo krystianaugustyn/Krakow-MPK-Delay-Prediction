@@ -20,7 +20,7 @@ import signal
 import threading
 import time
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import psycopg
@@ -62,6 +62,23 @@ ALL_POS_FEEDS = {
 POS_FEEDS = {k: v for k, v in ALL_POS_FEEDS.items() if k in VEHICLE_TYPES}
 
 log = logging.getLogger("collector")
+
+
+def local_date(ts):
+    """
+    Data (RRRRMMDD) w Polsce dla znacznika czasu. Feed nie podaje start_date, a ten sam numer kursu
+    jeździ wielu dniach (np. pon-śr), więc bez daty kolejne dni byłyby odrzucane jako duplikaty.
+    Czas letni liczony ręcznie wg reguły UE (od ostatniej niedzieli marca do ostatniej niedzieli
+    października, godz. 01:00 UTC), żeby nie wymagać żadnych dodatkowych bibliotek.
+    """
+    dt = datetime.fromtimestamp(ts, tz=timezone.utc)
+
+    def last_sunday(month):
+        d = datetime(dt.year, month, 31, 1, tzinfo=timezone.utc)
+        return d - timedelta(days=(d.weekday() + 1) % 7)
+
+    offset = 2 if last_sunday(3) <= dt < last_sunday(10) else 1
+    return (dt + timedelta(hours=offset)).strftime("%Y%m%d")
 
 
 def _pred_and_delay(stu):
@@ -177,7 +194,7 @@ class Tracker:
             trip_key = (tu.trip.trip_id, tu.trip.start_date)
             trip = self.trips.get(trip_key)
             if trip is None:
-                trip = self.trips[trip_key] = {"stops": {}}
+                trip = self.trips[trip_key] = {"stops": {}, "date": local_date(feed_ts)}
             entries = self._positions(trip, tu)
             if not entries:
                 continue
@@ -235,7 +252,7 @@ class Tracker:
         return {
             "vehicle_type": self.vehicle_type,
             "trip_id": trip_key[0],
-            "service_date": trip_key[1] or "",
+            "service_date": trip_key[1] or trip["date"],
             "stop_key": rec["stop_key"],
             "stop_sequence": rec["stop_sequence"],
             "route_id": trip["route_id"],
@@ -303,7 +320,7 @@ class PositionTracker:
             "kind": "actual",
             "vehicle_type": self.vehicle_type,
             "trip_id": st["trip"][0],
-            "service_date": st["trip"][1] or "",
+            "service_date": st["trip"][1] or st["date"],
             "stop_sequence": seq,
             "route_id": st["route"],
             "vehicle_id": st["vid"],
@@ -344,6 +361,7 @@ class PositionTracker:
     def _new_state(self, vid, trip_key, route_id, seq, obs, stopped):
         st = {
             "trip": trip_key, "route": route_id, "vid": vid, "seq": seq, "ts": obs["ts"],
+            "date": local_date(obs["ts"]),
             "cur": {"stop_id": None, "lo": None, "stopped": None, "last_ts": None},
         }
         self._observe(st["cur"], obs, stopped)
