@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Szybka kontrola przed startem kolektora (na serwerze albo u siebie):
+Szybka kontrola przed startem kolektora:
 
   python check.py
 
 Sprawdza po kolei:
   1. czy da się zapisać plik spool.jsonl w tym folderze,
-  2. czy działa połączenie z bazą (DATABASE_URL z pliku .env) i ile baza już waży,
+  2. czy działa połączenie z bazą i ile baza już waży,
   3. czy serwer ZTP odpowiada z tego komputera (feedy pozycji pojazdów, czyli to, z czego liczymy przyjazdy).
 Kończy się komunikatem OK albo opisem, co jest nie tak. Nic nie zapisuje do bazy.
 """
@@ -65,7 +65,7 @@ print("2. Baza danych")
 if not has_env:
     bad("brak pliku .env w tym folderze")
 if not DATABASE_URL:
-    bad("brak DATABASE_URL (w .env musi być linia DATABASE_URL=\"postgresql://...\")")
+    bad("brak DATABASE_URL")
 else:
     try:
         import psycopg
@@ -79,7 +79,7 @@ else:
         msg = str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__
         bad(f"nie mogę połączyć się z bazą: {msg}")
         if "password" in msg.lower() or "authentication" in msg.lower():
-            print("         (wygląda na złe hasło: wklej świeży connection string z Neona)")
+            print("złe hasło")
 
 # 3. feedy
 print("3. Feedy ZTP z tego komputera")
@@ -111,7 +111,7 @@ if gtfs_realtime_pb2 is not None:
         age = int(time.time()) - f.header.timestamp if f.header.timestamp else None
         n = len(f.entity)
         if n == 0:
-            bad(f"{name}: plik jest pusty (może być noc, spróbuj za chwilę)", fatal=False)
+            bad(f"{name}: plik jest pusty", fatal=False)
         else:
             ok(f"{name}: {n} pojazdów/kursów, {len(r.content) // 1024} kB"
                + (f", dane sprzed {age} s" if age is not None else ""))

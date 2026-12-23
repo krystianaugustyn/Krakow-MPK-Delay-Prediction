@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kolektor faktycznych przyjazdów komunikacji w Krakowie (ZTP, GTFS-RT TripUpdates), wersja 2.
+Kolektor faktycznych przyjazdów komunikacji w Krakowie (ZTP, GTFS-RT TripUpdates).
 
 Idea:
   * feed pokazuje tylko stan bieżący (przyszłe przystanki kursu + przewidywany czas),
