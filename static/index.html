@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Opóźnienia MPK Kraków</title>
+  <style>
+    :root {
+      --blue-dark: #0a3d7c;
+      --blue: #0b5cad;
+      --blue-light: #e8f1fb;
+      --text: #1b2a3a;
+      --muted: #5f7186;
+      --ok: #1c8a4a;
+      --warn: #c26a00;
+      --bad: #c0302b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      background: var(--blue-light);
+      min-height: 100vh;
+    }
+    header {
+      background: var(--blue-dark);
+      color: #fff;
+      padding: 18px 24px;
+      border-bottom: 4px solid #3b8fe0;
+    }
+    header h1 { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: 0.2px; }
+    header p { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.85; }
+    main { max-width: 520px; margin: 32px auto; padding: 0 16px; }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 6px 24px rgba(10, 61, 124, 0.12);
+    }
+    label { display: block; font-weight: 600; font-size: 0.9rem; margin: 16px 0 6px; }
+    label:first-of-type { margin-top: 0; }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 1rem;
+      border: 2px solid #cfdcec;
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+      transition: border-color 0.15s;
+    }
+    input:focus { outline: none; border-color: var(--blue); }
+    .hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    button {
+      width: 100%;
+      margin-top: 22px;
+      padding: 14px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #fff;
+      background: var(--blue);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--blue-dark); }
+    button:disabled { background: #8fb3dc; cursor: wait; }
+    #wynik { margin-top: 22px; display: none; border-radius: 12px; padding: 18px; text-align: center; }
+    #wynik.ok { display: block; background: var(--blue-light); }
+    #wynik.err { display: block; background: #fdeceb; color: var(--bad); text-align: left; font-size: 0.95rem; }
+    #wynik .liczba { font-size: 2.6rem; font-weight: 800; color: var(--blue-dark); line-height: 1.1; }
+    #wynik .jednostka { font-size: 1rem; color: var(--muted); }
+    #wynik .opis { margin-top: 8px; font-weight: 600; }
+    #wynik .meta { margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
+    .ok-tekst { color: var(--ok); }
+    .warn-tekst { color: var(--warn); }
+    .bad-tekst { color: var(--bad); }
+    footer { max-width: 520px; margin: 18px auto 40px; padding: 0 16px; font-size: 0.78rem; color: var(--muted); text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Prognoza opóźnienia</h1>
+    <p>Autobusy i tramwaje w Krakowie</p>
+  </header>
+
+  <main>
+    <form class="card" id="formularz">
+      <label for="linia">Linia</label>
+      <input id="linia" name="linia" type="text" value="105" required autocomplete="off">
+
+      <label for="stop_id">Numer przystanku (stop_id)</label>
+      <input id="stop_id" name="stop_id" type="text" value="12575" required autocomplete="off">
+      <div class="hint">Taki, jaki jest w danych, np. 12575.</div>
+
+      <label for="czas">Planowana godzina przyjazdu</label>
+      <input id="czas" name="czas" type="datetime-local" required>
+
+      <button type="submit" id="przycisk">Sprawdź</button>
+
+      <div id="wynik" role="status" aria-live="polite"></div>
+    </form>
+  </main>
+
+  <footer>
+    Model uczył się na danych z 4–18 grudnia 2026. Wynik to typowe opóźnienie dla tej linii,
+    przystanku i pory, a nie prognoza na żywo.
+  </footer>
+
+  <script>
+    const formularz = document.getElementById("formularz");
+    const przycisk = document.getElementById("przycisk");
+    const wynik = document.getElementById("wynik");
+    const poleCzas = document.getElementById("czas");
+
+    // domyślnie: najbliższa pełna godzina od teraz
+    (function ustawCzas() {
+      const t = new Date();
+      t.setMinutes(0, 0, 0);
+      t.setHours(t.getHours() + 1);
+      const p = (n) => String(n).padStart(2, "0");
+      poleCzas.value = `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}T${p(t.getHours())}:${p(t.getMinutes())}`;
+    })();
+
+    function pokazBlad(tekst) {
+      wynik.className = "err";
+      wynik.textContent = tekst;
+    }
+
+    function opisOpoznienia(min) {
+      if (min < -0.5) return { tekst: `Zwykle przyjeżdża ok. ${Math.abs(min).toFixed(1)} min wcześniej`, klasa: "ok-tekst" };
+      if (min < 1) return { tekst: "Zwykle jest prawie punktualnie", klasa: "ok-tekst" };
+      if (min < 3) return { tekst: "Zwykle małe spóźnienie", klasa: "warn-tekst" };
+      return { tekst: "Zwykle wyraźne spóźnienie", klasa: "bad-tekst" };
+    }
+
+    formularz.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      przycisk.disabled = true;
+      przycisk.textContent = "Liczę…";
+      wynik.className = "";
+      wynik.textContent = "";
+
+      const dane = {
+        linia: document.getElementById("linia").value.trim(),
+        stop_id: document.getElementById("stop_id").value.trim(),
+        planowany_czas: poleCzas.value,
+      };
+
+      try {
+        const odp = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(dane),
+        });
+        const json = await odp.json();
+
+        if (!odp.ok) {
+          const szczegoly = typeof json.detail === "string" ? json.detail : "Nieprawidłowe dane w formularzu.";
+          pokazBlad(szczegoly);
+          return;
+        }
+
+        const min = json.przewidywane_opoznienie_min;
+        const opis = opisOpoznienia(min);
+        const znak = min > 0 ? "+" : "";
+        wynik.className = "ok";
+        wynik.innerHTML = `
+          <div class="liczba">${znak}${min.toFixed(1)} <span class="jednostka">min</span></div>
+          <div class="opis ${opis.klasa}">${opis.tekst}</div>
+          <div class="meta">${json.typ_pojazdu === "tram" ? "Tramwaj" : "Autobus"} · przystanek nr ${json.numer_przystanku_na_trasie} na trasie</div>
+        `;
+      } catch (err) {
+        pokazBlad("Nie udało się połączyć z serwerem. Czy uvicorn działa?");
+      } finally {
+        przycisk.disabled = false;
+        przycisk.textContent = "Sprawdź";
+      }
+    });
+  </script>
+</body>
+</html>
