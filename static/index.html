@@ -119,11 +119,13 @@
 
     <form class="card" id="formularz" hidden>
       <label for="linia">Linia</label>
-      <input id="linia" name="linia" type="text" value="105" required autocomplete="off">
+      <input id="linia" name="linia" type="text" value="105" required autocomplete="off" list="listaLinii">
 
-      <label for="stop_id">Numer przystanku (stop_id)</label>
-      <input id="stop_id" name="stop_id" type="text" value="12575" required autocomplete="off">
-      <div class="hint">Taki, jaki jest w danych, np. 12575.</div>
+      <label for="kierunekB">Kierunek</label>
+      <select id="kierunekB" required></select>
+
+      <label for="stop_id">Przystanek</label>
+      <select id="stop_id" name="stop_id" required></select>
 
       <label for="czas">Planowana godzina przyjazdu</label>
       <input id="czas" name="czas" type="datetime-local" required>
@@ -320,6 +322,41 @@
       sprawdzLive(zapytanie, numer);
       odswiezanie = setInterval(() => sprawdzLive(zapytanie, numer), 20000);
     });
+
+        // ---------- opcja B: kierunek i przystanek po nazwie ----------
+    const liniaB = document.getElementById("linia");
+    const kierunekB = document.getElementById("kierunekB");
+    const przystanekB = document.getElementById("stop_id");
+    let przystankiB = {};
+
+    function wyczyscB() {
+      wynik.className = "";
+      wynik.textContent = "";
+    }
+
+    function pokazPrzystankiB() {
+      przystanekB.replaceChildren(...(przystankiB[kierunekB.value] || [])
+        .map((p) => new Option(p.nazwa, p.stop_id)));
+    }
+
+    async function wczytajLinieB() {
+      wyczyscB();
+      kierunekB.replaceChildren();
+      przystanekB.replaceChildren();
+      const linia = liniaB.value.trim();
+      try {
+        const dane = await api(`/live/przystanki?linia=${encodeURIComponent(linia)}`);
+        if (linia !== liniaB.value.trim()) return;
+        przystankiB = dane;
+        kierunekB.replaceChildren(...Object.keys(dane).map((k) => new Option(k, k)));
+        pokazPrzystankiB();
+      } catch (e) { pokazBlad(e.message); }
+    }
+
+    liniaB.addEventListener("change", wczytajLinieB);
+    kierunekB.addEventListener("change", () => { wyczyscB(); pokazPrzystankiB(); });
+    przystanekB.addEventListener("change", wyczyscB);
+    wczytajLinieB();
 
     api("/live/linie")
       .then((linie) => document.getElementById("listaLinii")
