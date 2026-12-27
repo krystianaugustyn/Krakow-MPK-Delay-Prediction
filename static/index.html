@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Opóźnienia MPK Kraków</title>
+  <style>
+    :root {
+      --blue-dark: #0a3d7c;
+      --blue: #0b5cad;
+      --blue-light: #e8f1fb;
+      --text: #1b2a3a;
+      --muted: #5f7186;
+      --ok: #1c8a4a;
+      --warn: #c26a00;
+      --bad: #c0302b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      background: var(--blue-light);
+      min-height: 100vh;
+    }
+    header {
+      background: var(--blue-dark);
+      color: #fff;
+      padding: 18px 24px;
+      border-bottom: 4px solid #3b8fe0;
+    }
+    header h1 { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: 0.2px; }
+    header p { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.85; }
+    main { max-width: 520px; margin: 32px auto; padding: 0 16px; }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 6px 24px rgba(10, 61, 124, 0.12);
+    }
+    label { display: block; font-weight: 600; font-size: 0.9rem; margin: 16px 0 6px; }
+    label:first-of-type { margin-top: 0; }
+    input, select {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 1rem;
+      border: 2px solid #cfdcec;
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--blue); }
+    .zakladki { display: flex; gap: 8px; margin-bottom: 14px; }
+    .zakladki button { margin: 0; padding: 11px 8px; font-size: 0.95rem; background: #fff; color: var(--blue); border: 2px solid var(--blue); }
+    .zakladki button:hover { background: var(--blue-light); }
+    .zakladki button[aria-selected="true"] { background: var(--blue); color: #fff; }
+    [hidden] { display: none !important; }
+    .kurs { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #cfdcec; text-align: left; }
+    .kurs:last-child { border-bottom: 0; }
+    .kurs .duze { font-size: 1.5rem; font-weight: 800; color: var(--blue-dark); white-space: nowrap; }
+    .kurs .male { font-size: 0.82rem; color: var(--muted); }
+    .hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    button {
+      width: 100%;
+      margin-top: 22px;
+      padding: 14px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #fff;
+      background: var(--blue);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--blue-dark); }
+    button:disabled { background: #8fb3dc; cursor: wait; }
+    #wynik, #wynikA { margin-top: 22px; display: none; border-radius: 12px; padding: 18px; text-align: center; }
+    #wynik.ok, #wynikA.ok { display: block; background: var(--blue-light); }
+    #wynik.err, #wynikA.err { display: block; background: #fdeceb; color: var(--bad); text-align: left; font-size: 0.95rem; }
+    #wynik .liczba { font-size: 2.6rem; font-weight: 800; color: var(--blue-dark); line-height: 1.1; }
+    #wynik .jednostka { font-size: 1rem; color: var(--muted); }
+    #wynik .opis { margin-top: 8px; font-weight: 600; }
+    #wynik .meta { margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
+    .ok-tekst { color: var(--ok); }
+    .warn-tekst { color: var(--warn); }
+    .bad-tekst { color: var(--bad); }
+    footer { max-width: 520px; margin: 18px auto 40px; padding: 0 16px; font-size: 0.78rem; color: var(--muted); text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Prognoza opóźnienia</h1>
+    <p>Autobusy i tramwaje w Krakowie</p>
+  </header>
+
+  <main>
+    <div class="zakladki" role="tablist">
+      <button type="button" role="tab" id="zakladkaA" aria-selected="true">A: na żywo</button>
+      <button type="button" role="tab" id="zakladkaB" aria-selected="false">B: typowe opóźnienie</button>
+    </div>
+
+    <form class="card" id="formularzA">
+      <label for="liniaA">Linia</label>
+      <input id="liniaA" type="text" value="144" required autocomplete="off" list="listaLinii">
+      <datalist id="listaLinii"></datalist>
+
+      <label for="kierunek">Kierunek</label>
+      <select id="kierunek" required></select>
+
+      <label for="przystanek">Przystanek</label>
+      <select id="przystanek" required></select>
+
+      <button type="submit" id="przyciskA">Kiedy przyjedzie?</button>
+
+      <div id="wynikA" role="status" aria-live="polite"></div>
+    </form>
+
+    <form class="card" id="formularz" hidden>
+      <label for="linia">Linia</label>
+      <input id="linia" name="linia" type="text" value="105" required autocomplete="off" list="listaLinii">
+
+      <label for="kierunekB">Kierunek</label>
+      <select id="kierunekB" required></select>
+
+      <label for="stop_id">Przystanek</label>
+      <select id="stop_id" name="stop_id" required></select>
+
+      <label for="czas">Planowana godzina przyjazdu</label>
+      <input id="czas" name="czas" type="datetime-local" required>
+
+      <button type="submit" id="przycisk">Sprawdź</button>
+
+      <div id="wynik" role="status" aria-live="polite"></div>
+    </form>
+  </main>
+
+  <footer id="stopka"></footer>
+
+  <script>
+    function czasTekst(min) {
+      const razem = Math.round(Math.abs(min) * 60);
+      const m = Math.floor(razem / 60);
+      const s = razem % 60;
+      if (m === 0) return `${s} s`;
+      return s === 0 ? `${m} min` : `${m} min ${s} s`;
+    }
+
+    function zeZnakiem(min) {
+      if (Math.round(min * 60) === 0) return "0 s";
+      return (min > 0 ? "+" : "−") + czasTekst(min);
+    }
+
+    const formularz = document.getElementById("formularz");
+    const przycisk = document.getElementById("przycisk");
+    const wynik = document.getElementById("wynik");
+    const poleCzas = document.getElementById("czas");
+
+    (function ustawCzas() {
+      const t = new Date();
+      t.setMinutes(0, 0, 0);
+      t.setHours(t.getHours() + 1);
+      const p = (n) => String(n).padStart(2, "0");
+      poleCzas.value = `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}T${p(t.getHours())}:${p(t.getMinutes())}`;
+    })();
+
+    function pokazBlad(tekst) {
+      wynik.className = "err";
+      wynik.textContent = tekst;
+    }
+
+    function opisOpoznienia(min) {
+      if (min < -0.5) return { tekst: `Zwykle przyjeżdża ok. ${czasTekst(min)} wcześniej`, klasa: "ok-tekst" };
+      if (min < 1) return { tekst: "Zwykle jest prawie punktualnie", klasa: "ok-tekst" };
+      if (min < 3) return { tekst: "Zwykle małe spóźnienie", klasa: "warn-tekst" };
+      return { tekst: "Zwykle wyraźne spóźnienie", klasa: "bad-tekst" };
+    }
+
+    formularz.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      przycisk.disabled = true;
+      przycisk.textContent = "Liczę…";
+      wynik.className = "";
+      wynik.textContent = "";
+
+      const dane = {
+        linia: document.getElementById("linia").value.trim(),
+        stop_id: document.getElementById("stop_id").value.trim(),
+        planowany_czas: poleCzas.value,
+      };
+
+      try {
+        const odp = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(dane),
+        });
+        const json = await odp.json();
+
+        if (!odp.ok) {
+          const szczegoly = typeof json.detail === "string" ? json.detail : "Nieprawidłowe dane w formularzu.";
+          pokazBlad(szczegoly);
+          return;
+        }
+
+        const min = json.przewidywane_opoznienie_min;
+        const opis = opisOpoznienia(min);
+        const znak = min > 0 ? "+" : "";
+        wynik.className = "ok";
+        wynik.innerHTML = `
+          <div class="liczba">${zeZnakiem(min)}</div>
+          <div class="opis ${opis.klasa}">${opis.tekst}</div>
+          <div class="meta">${json.typ_pojazdu === "tram" ? "Tramwaj" : "Autobus"} · przystanek nr ${json.numer_przystanku_na_trasie} na trasie</div>
+        `;
+      } catch (err) {
+        pokazBlad("Nie udało się połączyć z serwerem. Czy uvicorn działa?");
+      } finally {
+        przycisk.disabled = false;
+        przycisk.textContent = "Sprawdź";
+      }
+    });
+    // ---------- zakładki ----------
+    const STOPKI = {
+      A: "Prognoza na żywo z pozycji pojazdów ZTP Kraków (CC BY 4.0). Model uczył się na danych z 4–18 grudnia 2026. Wynik odświeża się co 20 s.",
+      B: "Model uczył się na danych z 4–18 grudnia 2026. Wynik to typowe opóźnienie dla tej linii, przystanku i pory, a nie prognoza na żywo.",
+    };
+    function wybierz(opcja) {
+      document.getElementById("formularzA").hidden = opcja !== "A";
+      formularz.hidden = opcja !== "B";
+      document.getElementById("zakladkaA").setAttribute("aria-selected", opcja === "A");
+      document.getElementById("zakladkaB").setAttribute("aria-selected", opcja === "B");
+      document.getElementById("stopka").textContent = STOPKI[opcja];
+    }
+    document.getElementById("zakladkaA").addEventListener("click", () => wybierz("A"));
+    document.getElementById("zakladkaB").addEventListener("click", () => wybierz("B"));
+    wybierz("A");
+
+    // ---------- opcja A ----------
+    const liniaA = document.getElementById("liniaA");
+    const kierunek = document.getElementById("kierunek");
+    const przystanek = document.getElementById("przystanek");
+    const wynikA = document.getElementById("wynikA");
+    let przystankiLinii = {};
+    let odswiezanie = null;
+    let numerZapytania = 0;
+
+    function el(tag, klasa, tekst) {
+      const e = document.createElement(tag);
+      if (klasa) e.className = klasa;
+      if (tekst !== undefined) e.textContent = tekst;
+      return e;
+    }
+
+    async function api(url, opcje) {
+      let odp;
+      try { odp = await fetch(url, opcje); }
+      catch (e) { throw new Error("Nie udało się połączyć z serwerem. Czy uvicorn działa?"); }
+      const json = await odp.json().catch(() => ({}));
+      if (!odp.ok) throw new Error(typeof json.detail === "string" ? json.detail : "Błąd serwera.");
+      return json;
+    }
+
+    function zatrzymaj() {
+      clearInterval(odswiezanie);
+      numerZapytania++;
+      wynikA.className = "";
+      wynikA.textContent = "";
+    }
+
+    function bladA(tekst) {
+      wynikA.className = "err";
+      wynikA.textContent = tekst;
+    }
+
+    function pokazPrzystanki() {
+      przystanek.replaceChildren(...(przystankiLinii[kierunek.value] || [])
+        .map((p) => new Option(p.nazwa, p.stop_id)));
+    }
+
+    async function wczytajLinie() {
+      zatrzymaj();
+      kierunek.replaceChildren();
+      przystanek.replaceChildren();
+      const linia = liniaA.value.trim();
+      try {
+        const dane = await api(`/live/przystanki?linia=${encodeURIComponent(linia)}`);
+        if (linia !== liniaA.value.trim()) return;
+        przystankiLinii = dane;
+        kierunek.replaceChildren(...Object.keys(dane).map((k) => new Option(k, k)));
+        pokazPrzystanki();
+      } catch (e) { bladA(e.message); }
+    }
+
+    async function sprawdzLive(zapytanie, numer) {
+      try {
+        const json = await api("/live/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(zapytanie),
+        });
+        if (numer !== numerZapytania) return;
+        wynikA.className = "ok";
+        wynikA.replaceChildren();
+        if (!json.kursy.length) wynikA.textContent = "Brak kursów w najbliższej godzinie.";
+        for (const k of json.kursy) {
+          const wiersz = el("div", "kurs");
+          const lewa = el("div");
+          const o = k.opoznienie_min;
+          lewa.append(el("div", o < 1 ? "ok-tekst" : o < 3 ? "warn-tekst" : "bad-tekst", zeZnakiem(o)));
+          lewa.append(el("div", "male", `wg rozkładu ${k.plan}`));
+          lewa.append(el("div", "male", k.obecne_opoznienie_min === null
+            ? "brak danych na żywo o tym kursie"
+            : `teraz ${zeZnakiem(k.obecne_opoznienie_min)}, przystanki do celu: ${k.ile_przystankow}`));
+          const prawa = el("div");
+          prawa.append(el("div", "duze", k.przyjazd));
+          prawa.append(el("div", "male", `za ${k.za_min} min`));
+          wiersz.append(lewa, prawa);
+          wynikA.append(wiersz);
+        }
+      } catch (e) {
+        if (numer === numerZapytania) bladA(e.message);
+      }
+    }
+
+    liniaA.addEventListener("change", wczytajLinie);
+    kierunek.addEventListener("change", () => { zatrzymaj(); pokazPrzystanki(); });
+    przystanek.addEventListener("change", zatrzymaj);
+    document.getElementById("formularzA").addEventListener("submit", (e) => {
+      e.preventDefault();
+      zatrzymaj();
+      const numer = numerZapytania;
+      const zapytanie = { linia: liniaA.value.trim(), kierunek: kierunek.value, stop_id: przystanek.value };
+      sprawdzLive(zapytanie, numer);
+      odswiezanie = setInterval(() => sprawdzLive(zapytanie, numer), 20000);
+    });
+
+        // ---------- opcja B: kierunek i przystanek po nazwie ----------
+    const liniaB = document.getElementById("linia");
+    const kierunekB = document.getElementById("kierunekB");
+    const przystanekB = document.getElementById("stop_id");
+    let przystankiB = {};
+
+    function wyczyscB() {
+      wynik.className = "";
+      wynik.textContent = "";
+    }
+
+    function pokazPrzystankiB() {
+      przystanekB.replaceChildren(...(przystankiB[kierunekB.value] || [])
+        .map((p) => new Option(p.nazwa, p.stop_id)));
+    }
+
+    async function wczytajLinieB() {
+      wyczyscB();
+      kierunekB.replaceChildren();
+      przystanekB.replaceChildren();
+      const linia = liniaB.value.trim();
+      try {
+        const dane = await api(`/live/przystanki?linia=${encodeURIComponent(linia)}`);
+        if (linia !== liniaB.value.trim()) return;
+        przystankiB = dane;
+        kierunekB.replaceChildren(...Object.keys(dane).map((k) => new Option(k, k)));
+        pokazPrzystankiB();
+      } catch (e) { pokazBlad(e.message); }
+    }
+
+    liniaB.addEventListener("change", wczytajLinieB);
+    kierunekB.addEventListener("change", () => { wyczyscB(); pokazPrzystankiB(); });
+    przystanekB.addEventListener("change", wyczyscB);
+    wczytajLinieB();
+
+    api("/live/linie")
+      .then((linie) => document.getElementById("listaLinii")
+        .replaceChildren(...linie.map((l) => new Option(l, l))))
+      .catch(() => {});
+    wczytajLinie();
+  </script>
+</body>
+</html>
