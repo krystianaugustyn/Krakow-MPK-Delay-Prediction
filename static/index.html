@@ -40,7 +40,7 @@
     }
     label { display: block; font-weight: 600; font-size: 0.9rem; margin: 16px 0 6px; }
     label:first-of-type { margin-top: 0; }
-    input {
+    input, select {
       width: 100%;
       padding: 12px 14px;
       font-size: 1rem;
@@ -50,7 +50,16 @@
       color: var(--text);
       transition: border-color 0.15s;
     }
-    input:focus { outline: none; border-color: var(--blue); }
+    input:focus, select:focus { outline: none; border-color: var(--blue); }
+    .zakladki { display: flex; gap: 8px; margin-bottom: 14px; }
+    .zakladki button { margin: 0; padding: 11px 8px; font-size: 0.95rem; background: #fff; color: var(--blue); border: 2px solid var(--blue); }
+    .zakladki button:hover { background: var(--blue-light); }
+    .zakladki button[aria-selected="true"] { background: var(--blue); color: #fff; }
+    [hidden] { display: none !important; }
+    .kurs { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #cfdcec; text-align: left; }
+    .kurs:last-child { border-bottom: 0; }
+    .kurs .duze { font-size: 1.5rem; font-weight: 800; color: var(--blue-dark); white-space: nowrap; }
+    .kurs .male { font-size: 0.82rem; color: var(--muted); }
     .hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
     button {
       width: 100%;
@@ -67,9 +76,9 @@
     }
     button:hover { background: var(--blue-dark); }
     button:disabled { background: #8fb3dc; cursor: wait; }
-    #wynik { margin-top: 22px; display: none; border-radius: 12px; padding: 18px; text-align: center; }
-    #wynik.ok { display: block; background: var(--blue-light); }
-    #wynik.err { display: block; background: #fdeceb; color: var(--bad); text-align: left; font-size: 0.95rem; }
+    #wynik, #wynikA { margin-top: 22px; display: none; border-radius: 12px; padding: 18px; text-align: center; }
+    #wynik.ok, #wynikA.ok { display: block; background: var(--blue-light); }
+    #wynik.err, #wynikA.err { display: block; background: #fdeceb; color: var(--bad); text-align: left; font-size: 0.95rem; }
     #wynik .liczba { font-size: 2.6rem; font-weight: 800; color: var(--blue-dark); line-height: 1.1; }
     #wynik .jednostka { font-size: 1rem; color: var(--muted); }
     #wynik .opis { margin-top: 8px; font-weight: 600; }
@@ -87,7 +96,28 @@
   </header>
 
   <main>
-    <form class="card" id="formularz">
+    <div class="zakladki" role="tablist">
+      <button type="button" role="tab" id="zakladkaA" aria-selected="true">A: na żywo</button>
+      <button type="button" role="tab" id="zakladkaB" aria-selected="false">B: typowe opóźnienie</button>
+    </div>
+
+    <form class="card" id="formularzA">
+      <label for="liniaA">Linia</label>
+      <input id="liniaA" type="text" value="144" required autocomplete="off" list="listaLinii">
+      <datalist id="listaLinii"></datalist>
+
+      <label for="kierunek">Kierunek</label>
+      <select id="kierunek" required></select>
+
+      <label for="przystanek">Przystanek</label>
+      <select id="przystanek" required></select>
+
+      <button type="submit" id="przyciskA">Kiedy przyjedzie?</button>
+
+      <div id="wynikA" role="status" aria-live="polite"></div>
+    </form>
+
+    <form class="card" id="formularz" hidden>
       <label for="linia">Linia</label>
       <input id="linia" name="linia" type="text" value="105" required autocomplete="off">
 
@@ -104,10 +134,7 @@
     </form>
   </main>
 
-  <footer>
-    Model uczył się na danych z 4–18 grudnia 2026. Wynik to typowe opóźnienie dla tej linii,
-    przystanku i pory, a nie prognoza na żywo.
-  </footer>
+  <footer id="stopka"></footer>
 
   <script>
     const formularz = document.getElementById("formularz");
@@ -115,7 +142,6 @@
     const wynik = document.getElementById("wynik");
     const poleCzas = document.getElementById("czas");
 
-    // domyślnie: najbliższa pełna godzina od teraz
     (function ustawCzas() {
       const t = new Date();
       t.setMinutes(0, 0, 0);
@@ -179,6 +205,127 @@
         przycisk.textContent = "Sprawdź";
       }
     });
+    // ---------- zakładki ----------
+    const STOPKI = {
+      A: "Prognoza na żywo z pozycji pojazdów ZTP Kraków (CC BY 4.0). Model uczył się na danych z 4–18 grudnia 2026. Wynik odświeża się co 20 s.",
+      B: "Model uczył się na danych z 4–18 grudnia 2026. Wynik to typowe opóźnienie dla tej linii, przystanku i pory, a nie prognoza na żywo.",
+    };
+    function wybierz(opcja) {
+      document.getElementById("formularzA").hidden = opcja !== "A";
+      formularz.hidden = opcja !== "B";
+      document.getElementById("zakladkaA").setAttribute("aria-selected", opcja === "A");
+      document.getElementById("zakladkaB").setAttribute("aria-selected", opcja === "B");
+      document.getElementById("stopka").textContent = STOPKI[opcja];
+    }
+    document.getElementById("zakladkaA").addEventListener("click", () => wybierz("A"));
+    document.getElementById("zakladkaB").addEventListener("click", () => wybierz("B"));
+    wybierz("A");
+
+    // ---------- opcja A ----------
+    const liniaA = document.getElementById("liniaA");
+    const kierunek = document.getElementById("kierunek");
+    const przystanek = document.getElementById("przystanek");
+    const wynikA = document.getElementById("wynikA");
+    let przystankiLinii = {};
+    let odswiezanie = null;
+    let numerZapytania = 0;
+
+    function el(tag, klasa, tekst) {
+      const e = document.createElement(tag);
+      if (klasa) e.className = klasa;
+      if (tekst !== undefined) e.textContent = tekst;
+      return e;
+    }
+
+    async function api(url, opcje) {
+      let odp;
+      try { odp = await fetch(url, opcje); }
+      catch (e) { throw new Error("Nie udało się połączyć z serwerem. Czy uvicorn działa?"); }
+      const json = await odp.json().catch(() => ({}));
+      if (!odp.ok) throw new Error(typeof json.detail === "string" ? json.detail : "Błąd serwera.");
+      return json;
+    }
+
+    function zatrzymaj() {
+      clearInterval(odswiezanie);
+      numerZapytania++;
+      wynikA.className = "";
+      wynikA.textContent = "";
+    }
+
+    function bladA(tekst) {
+      wynikA.className = "err";
+      wynikA.textContent = tekst;
+    }
+
+    function pokazPrzystanki() {
+      przystanek.replaceChildren(...(przystankiLinii[kierunek.value] || [])
+        .map((p) => new Option(p.nazwa, p.stop_id)));
+    }
+
+    async function wczytajLinie() {
+      zatrzymaj();
+      kierunek.replaceChildren();
+      przystanek.replaceChildren();
+      const linia = liniaA.value.trim();
+      try {
+        const dane = await api(`/live/przystanki?linia=${encodeURIComponent(linia)}`);
+        if (linia !== liniaA.value.trim()) return;
+        przystankiLinii = dane;
+        kierunek.replaceChildren(...Object.keys(dane).map((k) => new Option(k, k)));
+        pokazPrzystanki();
+      } catch (e) { bladA(e.message); }
+    }
+
+    async function sprawdzLive(zapytanie, numer) {
+      try {
+        const json = await api("/live/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(zapytanie),
+        });
+        if (numer !== numerZapytania) return;
+        wynikA.className = "ok";
+        wynikA.replaceChildren();
+        if (!json.kursy.length) wynikA.textContent = "Brak kursów w najbliższej godzinie.";
+        for (const k of json.kursy) {
+          const wiersz = el("div", "kurs");
+          const lewa = el("div");
+          const o = k.opoznienie_min;
+          lewa.append(el("div", o < 1 ? "ok-tekst" : o < 3 ? "warn-tekst" : "bad-tekst",
+            `${o > 0 ? "+" : ""}${o.toFixed(1)} min`));
+          lewa.append(el("div", "male", `wg rozkładu ${k.plan}`));
+          lewa.append(el("div", "male", k.obecne_opoznienie_min === null
+            ? "brak danych na żywo o tym kursie"
+            : `teraz ${k.obecne_opoznienie_min > 0 ? "+" : ""}${k.obecne_opoznienie_min} min, przystanki do celu: ${k.ile_przystankow}`));
+          const prawa = el("div");
+          prawa.append(el("div", "duze", k.przyjazd));
+          prawa.append(el("div", "male", `za ${k.za_min} min`));
+          wiersz.append(lewa, prawa);
+          wynikA.append(wiersz);
+        }
+      } catch (e) {
+        if (numer === numerZapytania) bladA(e.message);
+      }
+    }
+
+    liniaA.addEventListener("change", wczytajLinie);
+    kierunek.addEventListener("change", () => { zatrzymaj(); pokazPrzystanki(); });
+    przystanek.addEventListener("change", zatrzymaj);
+    document.getElementById("formularzA").addEventListener("submit", (e) => {
+      e.preventDefault();
+      zatrzymaj();
+      const numer = numerZapytania;
+      const zapytanie = { linia: liniaA.value.trim(), kierunek: kierunek.value, stop_id: przystanek.value };
+      sprawdzLive(zapytanie, numer);
+      odswiezanie = setInterval(() => sprawdzLive(zapytanie, numer), 20000);
+    });
+
+    api("/live/linie")
+      .then((linie) => document.getElementById("listaLinii")
+        .replaceChildren(...linie.map((l) => new Option(l, l))))
+      .catch(() => {});
+    wczytajLinie();
   </script>
 </body>
 </html>
