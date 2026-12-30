@@ -1,11 +1,3 @@
-fastapi
-uvicorn
-joblib
-pandas>=3
-lightgbm
-scikit-learn
-matplotlib
-pyarrow
 requests
 gtfs-realtime-bindings
-tzdata
+psycopg[binary]>=3.1

@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+joblib
+numpy
+pandas>=3
+lightgbm>=4.7
+scikit-learn
+matplotlib
+pyarrow
+requests
+gtfs-realtime-bindings
+tzdata
+jupyter
