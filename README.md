@@ -7,11 +7,14 @@ I built a model that predicts **how many minutes late a bus or tram of a given l
 ## How it works
 
 ```
-ZTP Kraków GTFS-Realtime -> collector on a VPS -> Postgres -> build_dataset.py -> model.ipynb -> FastAPI + form
+ZTP Kraków GTFS-Realtime -> collector on a VPS -> Postgres -> build_dataset.py -> model.ipynb + model_live.ipynb -> FastAPI + form
 (vehicle GPS every 10 s)    (detects arrivals)    (export)    (match to schedule)  (LightGBM)
 ```
 
-The task: given a line, a stop and the planned arrival time, predict the delay in minutes. The model does not see live traffic. It predicts the *typical* delay for that line, stop and time of day, not a live forecast.
+There are two models:
+
+- **Typical delay (model B):** given a line, a stop and the planned time, how late is it usually?
+- **Live delay (model A):** given the current vehicle positions, how late will this particular trip be?
 
 ## Data
 
@@ -118,7 +121,21 @@ Some things I noticed:
 - `l1` beat `l2` on both MAE and RMSE. I expected `l2` to win on RMSE, so that was a surprise.
 - `stop_id` and `linia` are the most important features, then `hour` and `dayofweek`. `vehicle_type` and `is_weekend` barely matter.
 
-## Where the model is wrong
+## Live model
+
+The live model predicts how the delay will change compared with the current delay of the trip.
+It uses the latest delay of the trip, of the stop and of the vehicle. The same code (`cechy.py`)
+builds the features in training and in the API.
+
+Test set (16–18 December), question asked from 30 minutes before to 10 minutes after the planned time:
+
+| Model | MAE [min] | RMSE [min] |
+|---|-----------|------------|
+| Current delay stays the same | 2.038     | 3.924      |
+| Typical delay (model B) | 1.932     | 3.845      |
+| **Live model (A)** | **1.420** | **2.966**  |
+
+## Where model B is wrong
 
 - **Rare big delays.** When the real delay is over 10 min (about 6% of arrivals), the model is off by about 10 min on average. These cases make up roughly a third of the total error. The model does not know about current disruptions.
 - **Vehicle type.** Trams: MAE 0.98 min, buses: 2.10 min. My guess is that trams have their own tracks, but I did not test that.
@@ -132,28 +149,27 @@ Some things I noticed:
 - The schedule changed in the middle of the collection, and the first and last day are partial.
 - No weather, accidents, roadworks or events in the data.
 - The arrival time comes from GPS, so it has an error of roughly 10–15 seconds.
-- The model predicts the typical delay, not the delay of one specific trip in real time.
+- Model B predicts the typical delay, not one specific trip. The live model needs fresh vehicle positions.
 
 ## Running it
 
-You need Python 3.12+ and the exported data in `exports/` (not in the repository).
+You need Python 3.12+. The collected data and the trained models are not in the repository.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install pandas pyarrow numpy matplotlib scikit-learn lightgbm joblib fastapi uvicorn
+pip install -r requirements.txt
 
-# 1. build the dataset (needs gtfs_bus_YYYYMMDD.zip and gtfs_tram_YYYYMMDD.zip)
+# 1. build the dataset (needs exports/*.csv.gz and dated schedules:
+#    gtfs_bus_YYYYMMDD.zip, gtfs_tram_YYYYMMDD.zip)
 python build_dataset.py exports/*.csv.gz --out dataset.parquet
 
-# 2. run all cells in model.ipynb (it saves model.joblib and lookup.joblib)
+# 2. run all cells in model.ipynb, then in model_live.ipynb
 
 # 3. start the API and the form
 uvicorn main:app --reload
 # form: http://127.0.0.1:8000/    API docs: http://127.0.0.1:8000/docs
 ```
-
-Example request (the response values are just an example):
 
 ```json
 POST /predict
@@ -166,24 +182,27 @@ POST /predict
 
 The API takes only the line, the stop and the planned time. The server finds the vehicle type and the stop number on the route from lookup tables and builds the remaining features itself.
 
+## Data collection
+
+The scripts in `collecting_data/` ran on a VPS from 4 to 18 December 2026. The server is now shut down;
+the code stays here to show how the data was collected.
+
 ## Project structure
 
 ```
 .
 ├── collecting_data/     data collector scripts and export
 ├── build_dataset.py     matches arrivals to the GTFS schedule (many schedule versions)
-├── model.ipynb          cleaning, EDA, models, results, error analysis
+├── model.ipynb          cleaning, EDA, models, results, error analysis (model B)
+├── model_live.ipynb     live model (model A)
+├── cechy.py             features of the live model (shared by training and API)
+├── gtfs_rozklad.py      downloads and searches the current schedule
+├── tracker.py           follows vehicles live
+├── sprawdz_feed.py      checks the live feed
 ├── main.py              API (FastAPI)
 ├── static/index.html    the form
-├── exports/             collected data (not in the repo)
-└── README.md
+└── requirements.txt
 ```
 
 Data (`exports/`, `*.parquet`, `gtfs_*.zip`), model files (`*.joblib`) and `.env` are not in the repository.
 
-## What next
-
-- A model that also uses the delay at the previous stop. This should help most with the rare big delays, where most of the error is.
-- Collect data for longer and in different seasons, and save the schedule every day.
-- Add weather as a feature.
-- Tune the hyperparameters with time-based validation.

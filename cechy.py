@@ -64,6 +64,9 @@ def dodaj_cechy_live(cele, obs):
     x = _ostatni(x, obs, ["service_date", "vehicle_type", "vehicle_id"],
                  {"delay_min": "opozn_pojazdu"}, "wiek_pojazdu")
 
+    # Przed startem kursu serwer zwykle nie wie, który pojazd go obsłuży
+    x.loc[x["seq_kursu"].isna(), ["opozn_pojazdu", "wiek_pojazdu"]] = float("nan")
+
     x = x.set_index("_idx")
     x.index.name = None
     # Pojazd już minął ten przystanek -> nie ma czego przewidywać

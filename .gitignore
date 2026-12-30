@@ -1,12 +1,12 @@
 .env
 venv/
 .venv/
-spool.jsonl
 __pycache__/
-
+spool.jsonl
 .idea/
 .DS_Store
 exports/
 *.zip
 *.parquet
 *.csv.gz
+*.joblib

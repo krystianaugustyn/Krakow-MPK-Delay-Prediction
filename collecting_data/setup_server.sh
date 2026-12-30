@@ -127,6 +127,6 @@ else
   echo "Kontrola NIE przeszła, więc kolektora nie uruchomiłem. Przeczytaj powyżej, co jest nie tak."
   echo "Jeśli problemem jest adres bazy: usuń plik z ustawieniami i uruchom skrypt jeszcze raz, zapyta o adres od nowa:"
   echo "     rm $ENV_FILE && bash setup_server.sh"
-  echo "Jeśli innym problemem są feedy ZTP, napisz mi dokładnie, co wypisała kontrola."
+    echo "Jeśli problemem są feedy ZTP, sprawdź komunikaty kontroli powyżej."
   exit 1
 fi
