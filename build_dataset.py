@@ -114,7 +114,7 @@ def load_schedule(zip_paths, trip_ids):
         d = zip_date_from_name(zp)
         sc = load_one_zip(zp, trip_ids)
         n = 0 if sc is None else len(sc)
-        print(f"   {Path(zp).name}: data {d}, wierszy rozkładu dla twoich kursów: {n:,}")
+        print(f"   {Path(zp).name}: data {d}, wierszy rozkładu dla kursów z danych: {n:,}")
         if sc is not None:
             sc["zip_date"] = d
             sc["zip_name"] = Path(zp).name

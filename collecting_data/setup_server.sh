@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instalacja kolektora na serwerze (Ubuntu / Debian).
-# Uruchom na serwerze jako root, w folderze, do którego skopiowałeś pliki:
+# Uruchomienie na serwerze (jako root, w folderze z plikami kolektora):
 #
 #     bash setup_server.sh
 #
@@ -74,7 +74,7 @@ VEHICLE_TYPES=bus,tram
 ROUTES=
 # 0 = nie zbieraj predykcji ZTP (potrzebne tylko faktyczne przyjazdy; 3x mniej danych)
 COLLECT_PREDICTIONS=0
-# co ile minut paczka leci do bazy. 2 = na pierwszy test; potem ustaw 30
+# co ile minut paczka leci do bazy (2 przy pierwszym teście, docelowo 30)
 FLUSH_MINUTES=2
 EOF
     } > "$ENV_FILE"
@@ -124,7 +124,7 @@ if (cd "$APP_DIR" && runuser -u "$APP_USER" -- "$APP_DIR/venv/bin/python" check.
   echo "     sed -i 's/^FLUSH_MINUTES=.*/FLUSH_MINUTES=30/' $ENV_FILE && systemctl restart krakow-collector"
 else
   echo
-  echo "Kontrola NIE przeszła, więc kolektora nie uruchomiłem. Przeczytaj powyżej, co jest nie tak."
+  echo "Kontrola nie przeszła, kolektor nie został uruchomiony. Szczegóły powyżej."
   echo "Jeśli problemem jest adres bazy: usuń plik z ustawieniami i uruchom skrypt jeszcze raz, zapyta o adres od nowa:"
   echo "     rm $ENV_FILE && bash setup_server.sh"
     echo "Jeśli problemem są feedy ZTP, sprawdź komunikaty kontroli powyżej."

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Zrzuca starsze przyjazdy z bazy do pliku na twoim komputerze i (opcjonalnie) kasuje je z bazy,
-żeby darmowy Neon (1 GB) się nie zapełnił.
+Zrzuca starsze przyjazdy z bazy do pliku lokalnego i opcjonalnie kasuje je z bazy,
+żeby nie przekroczyć limitu darmowego planu Neon (1 GB).
 
   python export_trim.py                  # tylko zrzut do folderu exports/, nic nie kasuje (bezpieczny test)
   python export_trim.py --delete        # zrzut + skasowanie z bazy (tylko jeśli plik się zgadza z bazą)
@@ -10,7 +10,7 @@ Zrzuca starsze przyjazdy z bazy do pliku na twoim komputerze i (opcjonalnie) kas
 Plik: exports/krakow_actual_<od>_<do>.csv.gz (czasy w UTC, te same kolumny co w tabeli).
 Skasowanie dzieje się dopiero po sprawdzeniu, że liczba wierszy w pliku = liczba wierszy do skasowania,
 wszystko w jednej transakcji: przy jakimkolwiek błędzie baza zostaje nietknięta.
-Uruchamiaj u siebie na laptopie raz na kilka dni. Wszystkie pliki z exports/ później łączysz do modelu.
+Uruchamiany lokalnie co kilka dni. Pliki z exports/ są potem wejściem dla build_dataset.py.
 """
 import argparse
 import gzip

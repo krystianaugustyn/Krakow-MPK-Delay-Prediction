@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
 """
-Kolektor faktycznych przyjazdów komunikacji w Krakowie (ZTP, GTFS-RT TripUpdates).
+Kolektor przyjazdów komunikacji miejskiej w Krakowie (GTFS-Realtime ZTP).
 
-Idea:
-  * feed pokazuje tylko stan bieżący (przyszłe przystanki kursu + przewidywany czas),
-  * co ~20 s pobieramy feed i trzymamy w pamięci stan każdego kursu,
-  * gdy przystanek znika z początku listy kursu (pojazd go minął) zapisujemy JEDEN wiersz:
-      - ostatnią predykcję sprzed przejechania,
-      - moment zauważenia zniknięcia (gone_at wg feedu, gone_wall wg zegara komputera),
-      - migawki predykcji ok. 15/10/5/3/1 min przed przyjazdem.
-  * V2: feed ZTP często NIE podaje stop_sequence (większość autobusów i wszystkie tramwaje).
-    Wtedy pozycję przystanku wyznaczamy z kolejności listy (patrz Tracker._positions).
-  * gotowe wiersze trafiają do lokalnego pliku (spool), a do bazy lecą paczką co FLUSH_MINUTES.
+Główny tryb (COLLECT_POSITIONS=1): z pozycji pojazdów wykrywa przyjazdy na przystanki
+(klasa PositionTracker). Dodatkowy tryb (COLLECT_PREDICTIONS=1): zapisuje predykcje ZTP
+z TripUpdates (klasa Tracker); w tym projekcie nie jest używany.
+Wiersze trafiają do pliku spool, a stamtąd co FLUSH_MINUTES do bazy.
 """
 import json
 import logging
