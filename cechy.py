@@ -22,10 +22,13 @@ CECHY_A = [
 
 def przygotuj_obserwacje(obs):
     """Obserwacja = pojazd był na przystanku i wiemy, z jakim opóźnieniem."""
+
     obs = obs[
         obs["delay_min"].between(OPOZNIENIE_MIN, OPOZNIENIE_MAX)
         & (obs["window_s"] <= MAX_OKNO_S)
+        & (obs["stop_sequence"] > 1)  # pierwszy przystanek to postój przed startem
     ]
+
     o = obs[["service_date", "trip_id", "stop_sequence", "stop_id",
              "vehicle_type", "vehicle_id", "delay_min"]].copy()
     for k in ["service_date", "trip_id", "stop_id", "vehicle_type", "vehicle_id"]:

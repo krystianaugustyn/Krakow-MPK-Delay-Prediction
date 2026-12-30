@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Opóźnienia MPK Kraków</title>
+  <title>Kraków Transit Delays</title>
   <style>
     :root {
       --blue-dark: #0a3d7c;
@@ -91,46 +91,46 @@
 </head>
 <body>
   <header>
-    <h1>Prognoza opóźnienia</h1>
-    <p>Autobusy i tramwaje w Krakowie</p>
+    <h1>Delay forecast</h1>
+    <p>Buses and trams in Kraków</p>
   </header>
 
   <main>
     <div class="zakladki" role="tablist">
-      <button type="button" role="tab" id="zakladkaA" aria-selected="true">A: na żywo</button>
-      <button type="button" role="tab" id="zakladkaB" aria-selected="false">B: typowe opóźnienie</button>
+      <button type="button" role="tab" id="zakladkaA" aria-selected="true">A: live</button>
+      <button type="button" role="tab" id="zakladkaB" aria-selected="false">B: typical delay</button>
     </div>
 
     <form class="card" id="formularzA">
-      <label for="liniaA">Linia</label>
+      <label for="liniaA">Line</label>
       <input id="liniaA" type="text" value="144" required autocomplete="off" list="listaLinii">
       <datalist id="listaLinii"></datalist>
 
-      <label for="kierunek">Kierunek</label>
+      <label for="kierunek">Direction</label>
       <select id="kierunek" required></select>
 
-      <label for="przystanek">Przystanek</label>
+      <label for="przystanek">	Stop</label>
       <select id="przystanek" required></select>
 
-      <button type="submit" id="przyciskA">Kiedy przyjedzie?</button>
+      <button type="submit" id="przyciskA">When will it arrive?</button>
 
       <div id="wynikA" role="status" aria-live="polite"></div>
     </form>
 
     <form class="card" id="formularz" hidden>
-      <label for="linia">Linia</label>
+      <label for="linia">Line</label>
       <input id="linia" name="linia" type="text" value="105" required autocomplete="off" list="listaLinii">
 
-      <label for="kierunekB">Kierunek</label>
+      <label for="kierunekB">Direction</label>
       <select id="kierunekB" required></select>
 
-      <label for="stop_id">Przystanek</label>
+      <label for="stop_id">	Stop</label>
       <select id="stop_id" name="stop_id" required></select>
 
-      <label for="czas">Planowana godzina przyjazdu</label>
+      <label for="czas">Scheduled arrival time</label>
       <input id="czas" name="czas" type="datetime-local" required>
 
-      <button type="submit" id="przycisk">Sprawdź</button>
+      <button type="submit" id="przycisk">Check</button>
 
       <div id="wynik" role="status" aria-live="polite"></div>
     </form>
@@ -171,16 +171,16 @@
     }
 
     function opisOpoznienia(min) {
-      if (min < -0.5) return { tekst: `Zwykle przyjeżdża ok. ${czasTekst(min)} wcześniej`, klasa: "ok-tekst" };
-      if (min < 1) return { tekst: "Zwykle jest prawie punktualnie", klasa: "ok-tekst" };
-      if (min < 3) return { tekst: "Zwykle małe spóźnienie", klasa: "warn-tekst" };
-      return { tekst: "Zwykle wyraźne spóźnienie", klasa: "bad-tekst" };
+      if (min < -0.5) return { tekst: `Usually arrives about ${czasTekst(min)} early`, klasa: "ok-tekst" };
+      if (min < 1) return { tekst: "Usually almost on time", klasa: "ok-tekst" };
+      if (min < 3) return { tekst: "Usually slightly late", klasa: "warn-tekst" };
+      return { tekst: "Usually noticeably late", klasa: "bad-tekst" };
     }
 
     formularz.addEventListener("submit", async (e) => {
       e.preventDefault();
       przycisk.disabled = true;
-      przycisk.textContent = "Liczę…";
+      przycisk.textContent = "Calculating…";
       wynik.className = "";
       wynik.textContent = "";
 
@@ -199,7 +199,7 @@
         const json = await odp.json();
 
         if (!odp.ok) {
-          const szczegoly = typeof json.detail === "string" ? json.detail : "Nieprawidłowe dane w formularzu.";
+          const szczegoly = typeof json.detail === "string" ? json.detail : "Invalid form data.";
           pokazBlad(szczegoly);
           return;
         }
@@ -211,19 +211,19 @@
         wynik.innerHTML = `
           <div class="liczba">${zeZnakiem(min)}</div>
           <div class="opis ${opis.klasa}">${opis.tekst}</div>
-          <div class="meta">${json.typ_pojazdu === "tram" ? "Tramwaj" : "Autobus"} · przystanek nr ${json.numer_przystanku_na_trasie} na trasie</div>
+          <div class="meta">${json.typ_pojazdu === "tram" ? "Tram" : "Bus"} · stop no. ${json.numer_przystanku_na_trasie} on the route</div>
         `;
       } catch (err) {
-        pokazBlad("Nie udało się połączyć z serwerem. Czy uvicorn działa?");
+        pokazBlad("Could not connect to the server. Is uvicorn running?");
       } finally {
         przycisk.disabled = false;
-        przycisk.textContent = "Sprawdź";
+        przycisk.textContent = "Check";
       }
     });
     // ---------- zakładki ----------
     const STOPKI = {
-      A: "Prognoza na żywo z pozycji pojazdów ZTP Kraków (CC BY 4.0). Model uczył się na danych z 4–18 grudnia 2026. Wynik odświeża się co 20 s.",
-      B: "Model uczył się na danych z 4–18 grudnia 2026. Wynik to typowe opóźnienie dla tej linii, przystanku i pory, a nie prognoza na żywo.",
+            A: "Live forecast based on vehicle positions from ZTP Kraków (CC BY 4.0). The model was trained on data from 4–18 December 2026. The result refreshes every 20 s.",
+      B: "The model was trained on data from 4–18 December 2026. The result is the typical delay for this line, stop and time of day, not a live forecast.",
     };
     function wybierz(opcja) {
       document.getElementById("formularzA").hidden = opcja !== "A";
@@ -255,9 +255,9 @@
     async function api(url, opcje) {
       let odp;
       try { odp = await fetch(url, opcje); }
-      catch (e) { throw new Error("Nie udało się połączyć z serwerem. Czy uvicorn działa?"); }
+      catch (e) { throw new Error("Could not connect to the server. Is uvicorn running?"); }
       const json = await odp.json().catch(() => ({}));
-      if (!odp.ok) throw new Error(typeof json.detail === "string" ? json.detail : "Błąd serwera.");
+      if (!odp.ok) throw new Error(typeof json.detail === "string" ? json.detail : "Server error.");
       return json;
     }
 
@@ -302,19 +302,19 @@
         if (numer !== numerZapytania) return;
         wynikA.className = "ok";
         wynikA.replaceChildren();
-        if (!json.kursy.length) wynikA.textContent = "Brak kursów w najbliższej godzinie.";
+        if (!json.kursy.length) wynikA.textContent = "No departures in the next hour.";
         for (const k of json.kursy) {
           const wiersz = el("div", "kurs");
           const lewa = el("div");
           const o = k.opoznienie_min;
           lewa.append(el("div", o < 1 ? "ok-tekst" : o < 3 ? "warn-tekst" : "bad-tekst", zeZnakiem(o)));
-          lewa.append(el("div", "male", `wg rozkładu ${k.plan}`));
+          lewa.append(el("div", "male", `scheduled ${k.plan}`));
           lewa.append(el("div", "male", k.obecne_opoznienie_min === null
-            ? "brak danych na żywo o tym kursie"
-            : `teraz ${zeZnakiem(k.obecne_opoznienie_min)}, przystanki do celu: ${k.ile_przystankow}`));
+            ? "no live data for this trip"
+            : `now ${zeZnakiem(k.obecne_opoznienie_min)}, stops away: ${k.ile_przystankow}`));
           const prawa = el("div");
           prawa.append(el("div", "duze", k.przyjazd));
-          prawa.append(el("div", "male", `za ${k.za_min} min`));
+          prawa.append(el("div", "male", `in ${k.za_min} min`));
           wiersz.append(lewa, prawa);
           wynikA.append(wiersz);
         }

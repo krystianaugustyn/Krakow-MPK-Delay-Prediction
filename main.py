@@ -43,7 +43,7 @@ async def lifespan(app):
     yield
     if live["tracker"]:
         live["tracker"].stop()
-app = FastAPI(title="Opóźnienia MPK Kraków", lifespan=lifespan)
+app = FastAPI(title="Kraków Transit Delays", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 class PredictInput(BaseModel):
@@ -62,13 +62,13 @@ def home():
 @app.post("/predict")
 def predict(dane: PredictInput):
     if dane.linia not in linia_typ:
-        raise HTTPException(status_code=422, detail=f"Nieznana linia: {dane.linia}")
+        raise HTTPException(status_code=422, detail=f"Unknown line: {dane.linia}")
 
     klucz = (dane.linia, dane.stop_id)
     if klucz not in stop_seq:
         raise HTTPException(
             status_code=422,
-            detail="Brak takiego przystanku na tej linii w danych treningowych",
+            detail="This line has no such stop in the training data",
         )
 
     t = pd.Timestamp(dane.planowany_czas)
@@ -100,7 +100,7 @@ def predict(dane: PredictInput):
 
 def _wymagaj_live():
     if live["tracker"] is None:
-        raise HTTPException(503, "Tryb na żywo jest niedostępny (sprawdź model_live.joblib i log serwera).")
+        raise HTTPException(503, "Live mode is unavailable (check model_live.joblib and the server log).")
 
 @app.get("/live/linie")
 def live_linie():
@@ -112,7 +112,7 @@ def live_przystanki(linia: str):
     _wymagaj_live()
     wynik = live["rozklad"].przystanki_linii(linia)
     if not wynik:
-        raise HTTPException(422, f"Nieznana linia: {linia}")
+        raise HTTPException(422, f"Unknown line: {linia}")
     return {k: [{"stop_id": s, "nazwa": n} for s, n in lista] for k, lista in wynik.items()}
 
 @app.post("/live/predict")
@@ -121,7 +121,7 @@ def live_predict(dane: LiveInput):
     tracker = live["tracker"]
     teraz = pd.Timestamp.now(tz="UTC")
     if tracker.ostatni_odczyt is None or (teraz - tracker.ostatni_odczyt).total_seconds() > 120:
-        raise HTTPException(503, "Brak świeżych danych o pojazdach. Spróbuj za chwilę.")
+        raise HTTPException(503, "No fresh vehicle data. Try again in a moment.")
 
     cele = live["rozklad"].odjazdy(dane.linia, dane.kierunek, dane.stop_id, teraz)
     if cele.empty:
