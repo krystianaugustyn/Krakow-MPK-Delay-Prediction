@@ -7,6 +7,4 @@ spool.jsonl
 .DS_Store
 exports/
 *.zip
-*.parquet
 *.csv.gz
-*.joblib

@@ -207,7 +207,7 @@ The split is **by date**: with a random split, rows from one trip would land in 
 
 **Prerequisites:** Python 3.12+
 
-> The collected data and the trained models are not in the repository, so a fresh clone needs your own data in `exports/` before the app can start.
+The repository contains the dataset (`dataset.parquet`, 50 MB) and the trained models, so everything runs right after cloning. The raw data from the collector is not included.
 
 **1. Install**
 
@@ -219,18 +219,27 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**2. Build the dataset.** It needs `exports/*.csv.gz` and dated timetables (`gtfs_bus_YYYYMMDD.zip`, `gtfs_tram_YYYYMMDD.zip`).
-
-```bash
-python build_dataset.py exports/*.csv.gz --out dataset.parquet
-```
-
-**3. Train.** Run all cells in `model.ipynb`, then in `model_live.ipynb`.
-
-**4. Start the app** and open http://127.0.0.1:8000 (API docs at `/docs`).
+**2. Start the app** and open http://127.0.0.1:8000 (API docs at `/docs`).
 
 ```bash
 uvicorn main:app --reload
+```
+
+The live mode downloads the current timetable and vehicle positions from ZTP, so it needs an internet connection.
+
+**3. Re-run the notebooks.** The results are already saved in them. Running all cells in `model.ipynb` and `model_live.ipynb` retrains the models and overwrites the `.joblib` files.
+
+**4. Tests**
+
+```bash
+pip install pytest httpx
+pytest
+```
+
+**Rebuilding the dataset.** This needs the raw export from the collector (`exports/*.csv.gz`, not included) and dated timetables (`gtfs_bus_YYYYMMDD.zip`, `gtfs_tram_YYYYMMDD.zip`).
+
+```bash
+python build_dataset.py exports/*.csv.gz --out dataset.parquet
 ```
 
 ## 📡 API overview
@@ -266,6 +275,10 @@ POST /predict
 ├── sprawdz_feed.py      # checks the live feed
 ├── main.py              # FastAPI app
 └── static/index.html    # web form
+├── dataset.parquet      # matched dataset (3.4 M rows)
+├── model.joblib, lookup.joblib, model_live.joblib   # trained models
+├── tests/               # a few pytest tests
+└── LICENSE              # MIT
 ```
 
 The collector ran from 4 to 18 December 2026. The server is now shut down; the code stays to show how the data was collected.
