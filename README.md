@@ -212,7 +212,7 @@ The repository contains the dataset (`dataset.parquet`, 50 MB) and the trained m
 **1. Install**
 
 ```bash
-git clone https://github.com/krystianaugustyn/Krakow-MPK-Delay-Prediction.git
+git clone https://github.com/krysteqq/Krakow-MPK-Delay-Prediction.git
 cd Krakow-MPK-Delay-Prediction
 python -m venv .venv
 source .venv/bin/activate
