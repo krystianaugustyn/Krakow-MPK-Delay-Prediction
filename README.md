@@ -232,7 +232,6 @@ The live mode downloads the current timetable and vehicle positions from ZTP, so
 **4. Tests**
 
 ```bash
-pip install pytest httpx
 pytest
 ```
 
@@ -258,7 +257,7 @@ POST /predict
 ```
 
 ```json
-{ "przewidywane_opoznienie_min": 1.4, "typ_pojazdu": "bus", "numer_przystanku_na_trasie": 4 }
+{ "przewidywane_opoznienie_min": 1.55, "typ_pojazdu": "bus", "numer_przystanku_na_trasie": 4 }
 ```
 
 ## 📁 Project structure
@@ -274,7 +273,7 @@ POST /predict
 ├── tracker.py           # follows vehicles live
 ├── sprawdz_feed.py      # checks the live feed
 ├── main.py              # FastAPI app
-└── static/index.html    # web form
+├──  static/index.html    # web form
 ├── dataset.parquet      # matched dataset (3.4 M rows)
 ├── model.joblib, lookup.joblib, model_live.joblib   # trained models
 ├── tests/               # a few pytest tests
